@@ -15,9 +15,5 @@ public record ProdutoCreateRequest(
         @DecimalMin(value = "0.0", inclusive = false, message = "O preço deve ser maior que zero")
         BigDecimal preco,
 
-        @Min(value = 0, message = "A quantidade inicial não pode ser negativa") int quantidadeInicial,
-
-        @Min(value = 0, message = "O estoque mínimo não pode ser negativo") int estoqueMinimo,
-
         @NotNull(message = "O id do funcionário responsável é obrigatório") Long funcionarioId
 ) {}

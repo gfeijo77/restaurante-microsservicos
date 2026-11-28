@@ -13,7 +13,5 @@ public record ProdutoUpdateRequest(
 
         @NotNull(message = "O preço é obrigatório")
         @DecimalMin(value = "0.0", inclusive = false, message = "O preço deve ser maior que zero")
-        BigDecimal preco,
-
-        @Min(value = 0, message = "O estoque mínimo não pode ser negativo") int estoqueMinimo
+        BigDecimal preco
 ) {}

@@ -1,6 +1,5 @@
 package br.com.restaurante.produtos.controller;
 
-import br.com.restaurante.produtos.dto.EstoqueRequest;
 import br.com.restaurante.produtos.dto.ProdutoCreateRequest;
 import br.com.restaurante.produtos.dto.ProdutoUpdateRequest;
 import br.com.restaurante.produtos.dto.StatusRequest;
@@ -34,11 +33,6 @@ public class ProdutoController {
         return service.listar(categoria, ativo);
     }
 
-    @GetMapping("/estoque-baixo")
-    public List<Produto> estoqueBaixo() {
-        return service.estoqueBaixo();
-    }
-
     @GetMapping("/{id}")
     public Produto buscar(@PathVariable Long id) {
         return service.buscar(id);
@@ -47,11 +41,6 @@ public class ProdutoController {
     @PutMapping("/{id}")
     public Produto atualizar(@PathVariable Long id, @Valid @RequestBody ProdutoUpdateRequest req) {
         return service.atualizar(id, req);
-    }
-
-    @PatchMapping("/{id}/estoque")
-    public Produto movimentarEstoque(@PathVariable Long id, @Valid @RequestBody EstoqueRequest req) {
-        return service.movimentarEstoque(id, req);
     }
 
     @PatchMapping("/{id}/status")

@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema de Restaurante</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --card:#fff; --ink:#1c2533; --muted:#5f6b7a; --line:#d9dfe8;
+    --navy:#14213d; --blue:#2e5bba; --orange:#d9822b; --green:#1f8a4c; --red:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{background:var(--navy);color:#fff;padding:18px 24px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:4px 0 0;color:#b9c6e4;font-size:13px}
+  nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--line);padding:0 16px;overflow-x:auto}
+  nav button{border:0;background:none;padding:14px 18px;font-size:15px;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+  nav button.active{color:var(--navy);border-bottom-color:var(--blue);font-weight:600}
+  main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+  section{display:none} section.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}
+  .card h2{margin:0 0 12px;font-size:17px}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+  input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff;color:var(--ink)}
+  button.btn{padding:8px 14px;border:0;border-radius:6px;font-size:14px;cursor:pointer;background:var(--blue);color:#fff}
+  button.btn.sec{background:#e8edf6;color:var(--navy)}
+  button.btn.warn{background:#fdecea;color:var(--red)}
+  button.btn.ok{background:#e4f5ea;color:var(--green)}
+  button.btn.sm{padding:4px 9px;font-size:12px}
+  button.btn:disabled{opacity:.5;cursor:wait}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:12px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .tablewrap{overflow-x:auto}
+  .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+  .badge.on{background:#e4f5ea;color:var(--green)} .badge.off{background:#fdecea;color:var(--red)}
+  .badge.wait{background:#eef0f4;color:var(--muted)} .badge.live{background:#e4f5ea;color:var(--green)}
+  .msg{padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:14px;display:none}
+  .msg.err{display:block;background:#fdecea;color:#8e2a20;border:1px solid #f3c3bd}
+  .msg.okm{display:block;background:#e4f5ea;color:#16663a;border:1px solid #bfe3cc}
+  .msg.info{display:block;background:#eaf0fb;color:#24457f;border:1px solid #c5d5f1}
+  .empty{color:var(--muted);padding:14px 4px}
+  .svc{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff}
+  .svc h3{margin:0 0 4px;font-size:15px} .svc .meta{color:var(--muted);font-size:13px;margin-bottom:8px}
+  .svc code{font-size:12px;color:var(--muted);word-break:break-all}
+  .tag{border-left:4px solid var(--blue);padding-left:10px}
+  .tag.o{border-left-color:var(--orange)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sistema de Gerenciamento de Restaurante</h1>
+  <p>Painel que conecta os microsserviços do grupo</p>
+</header>
+<nav id="tabs">
+  <button data-tab="visao" class="active">Visão geral</button>
+  <button data-tab="funcionarios">Funcionários</button>
+  <button data-tab="produtos">Produtos</button>
+</nav>
+<main>
+  <div id="msg" class="msg" role="status"></div>
+
+  <!-- VISÃO GERAL -->
+  <section id="visao" class="active">
+    <div class="card">
+      <h2>Serviços do grupo</h2>
+      <p style="margin-top:0;color:var(--muted)">Cada integrante publica seus serviços na nuvem. Preencha a URL de cada um no bloco CONFIG, no começo do script deste arquivo, e clique em verificar.</p>
+      <button class="btn" id="btnStatus">Verificar serviços</button>
+      <div class="grid" id="svcGrid" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <!-- FUNCIONÁRIOS -->
+  <section id="funcionarios">
+    <div class="card tag">
+      <h2 id="fTitulo">Novo funcionário</h2>
+      <form id="fForm" autocomplete="off">
+        <input type="hidden" id="fId">
+        <div class="grid">
+          <div><label for="fNome">Nome</label><input id="fNome" required maxlength="120"></div>
+          <div><label for="fCpf">CPF (11 números)</label><input id="fCpf" required inputmode="numeric" maxlength="11" pattern="\d{11}"></div>
+          <div><label for="fCargo">Cargo</label><input id="fCargo" required placeholder="Garçom, Cozinheiro..."></div>
+          <div><label for="fTurno">Turno</label>
+            <select id="fTurno" required><option>Manhã</option><option>Tarde</option><option>Noite</option></select></div>
+          <div><label for="fTel">Telefone</label><input id="fTel"></div>
+          <div><label for="fEmail">E-mail</label><input id="fEmail" type="email"></div>
+          <div><label for="fSal">Salário (R$)</label><input id="fSal" type="number" step="0.01" min="0.01" required></div>
+          <div><label for="fData">Data de admissão</label><input id="fData" type="date" required></div>
+        </div>
+        <div class="row">
+          <button class="btn" type="submit" id="fSalvar">Cadastrar</button>
+          <button class="btn sec" type="button" id="fCancelar" style="display:none">Cancelar edição</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Equipe</h2>
+      <div class="grid">
+        <div><label for="fFiltroCargo">Cargo</label><input id="fFiltroCargo" placeholder="todos"></div>
+        <div><label for="fFiltroTurno">Turno</label>
+          <select id="fFiltroTurno"><option value="">todos</option><option>Manhã</option><option>Tarde</option><option>Noite</option></select></div>
+        <div><label for="fFiltroAtivo">Situação</label>
+          <select id="fFiltroAtivo"><option value="">todos</option><option value="true">ativos</option><option value="false">inativos</option></select></div>
+      </div>
+      <div class="row"><button class="btn sec" id="fBuscar">Filtrar</button></div>
+      <div class="tablewrap" style="margin-top:12px"><table>
+        <thead><tr><th>ID</th><th>Nome</th><th>Cargo</th><th>Turno</th><th>Salário</th><th>Admissão</th><th>Situação</th><th>Ações</th></tr></thead>
+        <tbody id="fTabela"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- PRODUTOS -->
+  <section id="produtos">
+    <div class="card tag o">
+      <h2 id="pTitulo">Novo produto</h2>
+      <form id="pForm" autocomplete="off">
+        <input type="hidden" id="pId">
+        <div class="grid">
+          <div><label for="pNome">Nome</label><input id="pNome" required maxlength="120"></div>
+          <div><label for="pCat">Categoria</label><input id="pCat" required placeholder="Bebidas, Massas..."></div>
+          <div><label for="pPreco">Preço (R$)</label><input id="pPreco" type="number" step="0.01" min="0.01" required></div>
+          <div><label for="pDesc">Descrição</label><input id="pDesc" maxlength="255"></div>
+          <div id="pRespBox"><label for="pResp">Funcionário responsável</label>
+            <select id="pResp" required></select></div>
+        </div>
+        <div class="row">
+          <button class="btn" type="submit" id="pSalvar">Cadastrar</button>
+          <button class="btn sec" type="button" id="pCancelar" style="display:none">Cancelar edição</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Cardápio</h2>
+      <div class="grid">
+        <div><label for="pFiltroCat">Categoria</label><input id="pFiltroCat" placeholder="todas"></div>
+        <div><label for="pFiltroAtivo">Situação</label>
+          <select id="pFiltroAtivo"><option value="">todos</option><option value="true">ativos</option><option value="false">inativos</option></select></div>
+      </div>
+      <div class="row"><button class="btn sec" id="pBuscar">Filtrar</button></div>
+      <div class="tablewrap" style="margin-top:12px"><table>
+        <thead><tr><th>ID</th><th>Nome</th><th>Categoria</th><th>Preço</th><th>Responsável</th><th>Situação</th><th>Ações</th></tr></thead>
+        <tbody id="pTabela"></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* =====================  CONFIG  =====================
+   Troque as URLs conforme cada serviço for publicado.
+   Deixe '' para serviços que ainda não estão no ar. */
+const CONFIG = {
+  funcionarios: 'https://funcionarios-service.onrender.com',
+  produtos:     'https://produtos-service.onrender.com'
+};
+const SERVICOS_GRUPO = [
+  { nome:'Funcionários', dono:'Gabriel Martins', lang:'Java',       url:CONFIG.funcionarios, path:'/funcionarios' },
+  { nome:'Produtos',     dono:'Gabriel Martins', lang:'Java',       url:CONFIG.produtos,     path:'/produtos' },
+  { nome:'Estoque',      dono:'Ian Alves',       lang:'JavaScript', url:'', path:'/' },
+  { nome:'Mesas',        dono:'Ian Alves',       lang:'JavaScript', url:'', path:'/' },
+  { nome:'Pedidos',      dono:'Davi Bezerra',    lang:'C',          url:'', path:'/' },
+  { nome:'Pagamentos',   dono:'Davi Bezerra',    lang:'C',          url:'', path:'/' },
+  { nome:'Relatórios',   dono:'Davi Gomes',      lang:'Python',     url:'', path:'/' },
+  { nome:'Atendimentos', dono:'Davi Gomes',      lang:'Python',     url:'', path:'/' }
+];
+/* ==================================================== */
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl = n => Number(n).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+const dataBr = d => d ? d.split('-').reverse().join('/') : '';
+
+let msgTimer;
+function aviso(texto, tipo='okm', fixo=false){
+  const el = $('msg'); el.className = 'msg ' + tipo; el.textContent = texto;
+  clearTimeout(msgTimer);
+  if(!fixo) msgTimer = setTimeout(() => { el.className = 'msg'; }, 6000);
+}
+
+async function api(base, caminho, opcoes={}){
+  if(!base) throw new Error('A URL deste serviço não está configurada no arquivo.');
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 90000);
+  const dica = setTimeout(() => aviso('Conectando ao serviço. O plano gratuito pode levar cerca de 1 minuto para acordar...', 'info', true), 4000);
+  try{
+    const r = await fetch(base + caminho, {
+      method: opcoes.method || 'GET',
+      headers: opcoes.body ? { 'Content-Type':'application/json' } : undefined,
+      body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
+      signal: ctrl.signal
+    });
+    let dados = null; try{ dados = await r.json(); }catch(_){}
+    if(!r.ok){
+      let txt = (dados && dados.mensagem) || ('Erro ' + r.status);
+      if(dados && dados.campos) txt += ': ' + Object.values(dados.campos).join('; ');
+      throw new Error(txt);
+    }
+    return dados;
+  }catch(e){
+    if(e.name === 'AbortError') throw new Error('O serviço demorou demais para responder. Tente de novo.');
+    if(e instanceof TypeError) throw new Error('Não foi possível acessar o serviço. Verifique a URL e a conexão.');
+    throw e;
+  }finally{
+    clearTimeout(t); clearTimeout(dica);
+    if($('msg').classList.contains('info')) $('msg').className = 'msg';
+  }
+}
+const erro = e => aviso(e.message, 'err');
+
+/* ---------- abas ---------- */
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('active', s.id === b.dataset.tab));
+  if(b.dataset.tab === 'funcionarios') carregarFuncionarios();
+  if(b.dataset.tab === 'produtos'){ carregarResponsaveis(); carregarProdutos(); }
+}));
+
+/* ---------- visão geral ---------- */
+function desenharServicos(estados={}){
+  $('svcGrid').innerHTML = SERVICOS_GRUPO.map((s,i) => {
+    const st = estados[i] || (s.url ? 'wait' : 'none');
+    const rotulo = { live:'no ar', down:'fora do ar', wait:'não verificado', none:'aguardando URL' }[st];
+    const cls = st === 'live' ? 'live' : (st === 'down' ? 'off' : 'wait');
+    return `<div class="svc"><h3>${esc(s.nome)}</h3>
+      <div class="meta">${esc(s.dono)} · ${esc(s.lang)}</div>
+      <span class="badge ${cls}">${rotulo}</span>
+      <div style="margin-top:8px"><code>${esc(s.url || 'URL não configurada')}</code></div></div>`;
+  }).join('');
+}
+$('btnStatus').addEventListener('click', async () => {
+  const estados = {}; $('btnStatus').disabled = true;
+  aviso('Verificando serviços. Os que estiverem dormindo podem levar até 1 minuto...', 'info', true);
+  await Promise.all(SERVICOS_GRUPO.map(async (s,i) => {
+    if(!s.url){ estados[i] = 'none'; return; }
+    try{
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 90000);
+      const r = await fetch(s.url + s.path, { signal: ctrl.signal }); clearTimeout(t);
+      estados[i] = r.status < 500 ? 'live' : 'down';
+    }catch(_){ estados[i] = 'down'; }
+  }));
+  desenharServicos(estados); $('btnStatus').disabled = false; $('msg').className = 'msg';
+});
+desenharServicos();
+
+/* ---------- funcionários ---------- */
+const F = () => CONFIG.funcionarios;
+let listaFuncionarios = [];
+
+function limparFForm(){
+  $('fForm').reset(); $('fId').value = '';
+  $('fTitulo').textContent = 'Novo funcionário'; $('fSalvar').textContent = 'Cadastrar';
+  $('fCancelar').style.display = 'none'; $('fCpf').disabled = false;
+}
+$('fCancelar').addEventListener('click', limparFForm);
+
+async function carregarFuncionarios(){
+  const q = new URLSearchParams();
+  if($('fFiltroCargo').value.trim()) q.set('cargo', $('fFiltroCargo').value.trim());
+  if($('fFiltroTurno').value) q.set('turno', $('fFiltroTurno').value);
+  if($('fFiltroAtivo').value) q.set('ativo', $('fFiltroAtivo').value);
+  $('fTabela').innerHTML = '<tr><td colspan="8" class="empty">Carregando...</td></tr>';
+  try{
+    listaFuncionarios = await api(F(), '/funcionarios' + (q.toString() ? '?' + q : ''));
+    $('fTabela').innerHTML = listaFuncionarios.length ? listaFuncionarios.map(f => `
+      <tr><td>${f.id}</td><td>${esc(f.nome)}</td><td>${esc(f.cargo)}</td><td>${esc(f.turno)}</td>
+      <td>${brl(f.salario)}</td><td>${dataBr(f.dataAdmissao)}</td>
+      <td><span class="badge ${f.ativo ? 'on' : 'off'}">${f.ativo ? 'ativo' : 'inativo'}</span></td>
+      <td><button class="btn sm sec" data-edit="${f.id}">Editar</button>
+          <button class="btn sm ${f.ativo ? 'warn' : 'ok'}" data-status="${f.id}" data-novo="${!f.ativo}">${f.ativo ? 'Inativar' : 'Ativar'}</button></td></tr>`).join('')
+      : '<tr><td colspan="8" class="empty">Nenhum funcionário encontrado.</td></tr>';
+  }catch(e){ $('fTabela').innerHTML = '<tr><td colspan="8" class="empty">Não foi possível carregar.</td></tr>'; erro(e); }
+}
+$('fBuscar').addEventListener('click', carregarFuncionarios);
+
+$('fTabela').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if(!b) return;
+  if(b.dataset.edit){
+    const f = listaFuncionarios.find(x => x.id == b.dataset.edit); if(!f) return;
+    $('fId').value = f.id; $('fNome').value = f.nome; $('fCpf').value = f.cpf; $('fCargo').value = f.cargo;
+    $('fTurno').value = f.turno; $('fTel').value = f.telefone || ''; $('fEmail').value = f.email || '';
+    $('fSal').value = f.salario; $('fData').value = f.dataAdmissao;
+    $('fTitulo').textContent = 'Editando funcionário ' + f.id; $('fSalvar').textContent = 'Salvar alterações';
+    $('fCancelar').style.display = ''; window.scrollTo({ top:0, behavior:'smooth' });
+  }else if(b.dataset.status){
+    b.disabled = true;
+    try{
+      await api(F(), `/funcionarios/${b.dataset.status}/status`, { method:'PATCH', body:{ ativo: b.dataset.novo === 'true' } });
+      aviso('Situação atualizada.'); carregarFuncionarios();
+    }catch(e){ erro(e); b.disabled = false; }
+  }
+});
+
+$('fForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const corpo = {
+    nome:$('fNome').value.trim(), cpf:$('fCpf').value.trim(), cargo:$('fCargo').value.trim(), turno:$('fTurno').value,
+    telefone:$('fTel').value.trim() || null, email:$('fEmail').value.trim() || null,
+    salario:Number($('fSal').value), dataAdmissao:$('fData').value
+  };
+  const id = $('fId').value; $('fSalvar').disabled = true;
+  try{
+    await api(F(), id ? '/funcionarios/' + id : '/funcionarios', { method: id ? 'PUT' : 'POST', body: corpo });
+    aviso(id ? 'Funcionário atualizado.' : 'Funcionário cadastrado.');
+    limparFForm(); carregarFuncionarios();
+  }catch(e){ erro(e); }finally{ $('fSalvar').disabled = false; }
+});
+
+/* ---------- produtos ---------- */
+const P = () => CONFIG.produtos;
+let listaProdutos = [], nomesFunc = {};
+
+function limparPForm(){
+  $('pForm').reset(); $('pId').value = '';
+  $('pTitulo').textContent = 'Novo produto'; $('pSalvar').textContent = 'Cadastrar';
+  $('pCancelar').style.display = 'none'; $('pRespBox').style.display = ''; $('pResp').required = true;
+}
+$('pCancelar').addEventListener('click', limparPForm);
+
+async function carregarResponsaveis(){
+  try{
+    const todos = await api(F(), '/funcionarios');
+    nomesFunc = Object.fromEntries(todos.map(f => [f.id, f.nome]));
+    const ativos = todos.filter(f => f.ativo);
+    $('pResp').innerHTML = ativos.length
+      ? ativos.map(f => `<option value="${f.id}">${esc(f.nome)} (${esc(f.cargo)})</option>`).join('')
+      : '<option value="">Cadastre um funcionário ativo primeiro</option>';
+  }catch(e){ erro(e); }
+}
+
+async function carregarProdutos(){
+  const q = new URLSearchParams();
+  if($('pFiltroCat').value.trim()) q.set('categoria', $('pFiltroCat').value.trim());
+  if($('pFiltroAtivo').value) q.set('ativo', $('pFiltroAtivo').value);
+  $('pTabela').innerHTML = '<tr><td colspan="7" class="empty">Carregando...</td></tr>';
+  try{
+    listaProdutos = await api(P(), '/produtos' + (q.toString() ? '?' + q : ''));
+    $('pTabela').innerHTML = listaProdutos.length ? listaProdutos.map(p => `
+      <tr><td>${p.id}</td><td>${esc(p.nome)}<div style="color:var(--muted);font-size:12px">${esc(p.descricao)}</div></td>
+      <td>${esc(p.categoria)}</td><td>${brl(p.preco)}</td>
+      <td>${esc(nomesFunc[p.responsavelId] || ('#' + p.responsavelId))}</td>
+      <td><span class="badge ${p.ativo ? 'on' : 'off'}">${p.ativo ? 'ativo' : 'inativo'}</span></td>
+      <td><button class="btn sm sec" data-edit="${p.id}">Editar</button>
+          <button class="btn sm ${p.ativo ? 'warn' : 'ok'}" data-status="${p.id}" data-novo="${!p.ativo}">${p.ativo ? 'Desativar' : 'Ativar'}</button></td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty">Nenhum produto encontrado.</td></tr>';
+  }catch(e){ $('pTabela').innerHTML = '<tr><td colspan="7" class="empty">Não foi possível carregar.</td></tr>'; erro(e); }
+}
+$('pBuscar').addEventListener('click', carregarProdutos);
+
+$('pTabela').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if(!b) return;
+  if(b.dataset.edit){
+    const p = listaProdutos.find(x => x.id == b.dataset.edit); if(!p) return;
+    $('pId').value = p.id; $('pNome').value = p.nome; $('pCat').value = p.categoria;
+    $('pPreco').value = p.preco; $('pDesc').value = p.descricao || '';
+    $('pRespBox').style.display = 'none'; $('pResp').required = false;
+    $('pTitulo').textContent = 'Editando produto ' + p.id; $('pSalvar').textContent = 'Salvar alterações';
+    $('pCancelar').style.display = ''; window.scrollTo({ top:0, behavior:'smooth' });
+  }else if(b.dataset.status){
+    b.disabled = true;
+    try{
+      await api(P(), `/produtos/${b.dataset.status}/status`, { method:'PATCH', body:{ ativo: b.dataset.novo === 'true' } });
+      aviso('Situação atualizada.'); carregarProdutos();
+    }catch(e){ erro(e); b.disabled = false; }
+  }
+});
+
+$('pForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const id = $('pId').value;
+  const corpo = { nome:$('pNome').value.trim(), categoria:$('pCat').value.trim(),
+                  preco:Number($('pPreco').value), descricao:$('pDesc').value.trim() || null };
+  if(!id) corpo.funcionarioId = Number($('pResp').value);
+  $('pSalvar').disabled = true;
+  try{
+    await api(P(), id ? '/produtos/' + id : '/produtos', { method: id ? 'PUT' : 'POST', body: corpo });
+    aviso(id ? 'Produto atualizado.' : 'Produto cadastrado.');
+    limparPForm(); carregarProdutos();
+  }catch(e){ erro(e); }finally{ $('pSalvar').disabled = false; }
+});
+</script>
+</body>
+</html>

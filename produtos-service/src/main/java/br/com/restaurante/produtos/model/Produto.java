@@ -24,12 +24,6 @@ public class Produto {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal preco;
 
-    @Column(name = "quantidade_estoque", nullable = false)
-    private int quantidadeEstoque;
-
-    @Column(name = "estoque_minimo", nullable = false)
-    private int estoqueMinimo;
-
     @Column(nullable = false)
     private boolean ativo = true;
 
@@ -56,10 +50,6 @@ public class Produto {
     public void setCategoria(String categoria) { this.categoria = categoria; }
     public BigDecimal getPreco() { return preco; }
     public void setPreco(BigDecimal preco) { this.preco = preco; }
-    public int getQuantidadeEstoque() { return quantidadeEstoque; }
-    public void setQuantidadeEstoque(int quantidadeEstoque) { this.quantidadeEstoque = quantidadeEstoque; }
-    public int getEstoqueMinimo() { return estoqueMinimo; }
-    public void setEstoqueMinimo(int estoqueMinimo) { this.estoqueMinimo = estoqueMinimo; }
     public boolean isAtivo() { return ativo; }
     public void setAtivo(boolean ativo) { this.ativo = ativo; }
     public Long getResponsavelId() { return responsavelId; }
