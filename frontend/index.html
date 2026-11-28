@@ -179,35 +179,48 @@ function aviso(texto, tipo='okm', fixo=false){
   if(!fixo) msgTimer = setTimeout(() => { el.className = 'msg'; }, 6000);
 }
 
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+/* Serviços gratuitos "dormem". Enquanto acordam, o navegador não consegue ler a resposta
+   (erro de rede). Por isso as consultas (GET) tentam de novo por até ~2 minutos. */
 async function api(base, caminho, opcoes={}){
   if(!base) throw new Error('A URL deste serviço não está configurada no arquivo.');
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 90000);
-  const dica = setTimeout(() => aviso('Conectando ao serviço. O plano gratuito pode levar cerca de 1 minuto para acordar...', 'info', true), 4000);
-  try{
-    const r = await fetch(base + caminho, {
-      method: opcoes.method || 'GET',
-      headers: opcoes.body ? { 'Content-Type':'application/json' } : undefined,
-      body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
-      signal: ctrl.signal
-    });
-    let dados = null; try{ dados = await r.json(); }catch(_){}
-    if(!r.ok){
-      let txt = (dados && dados.mensagem) || ('Erro ' + r.status);
-      if(dados && dados.campos) txt += ': ' + Object.values(dados.campos).join('; ');
-      throw new Error(txt);
-    }
-    return dados;
-  }catch(e){
-    if(e.name === 'AbortError') throw new Error('O serviço demorou demais para responder. Tente de novo.');
-    if(e instanceof TypeError) throw new Error('Não foi possível acessar o serviço. Verifique a URL e a conexão.');
-    throw e;
-  }finally{
-    clearTimeout(t); clearTimeout(dica);
-    if($('msg').classList.contains('info')) $('msg').className = 'msg';
+  const metodo = opcoes.method || 'GET';
+  const maxTentativas = metodo === 'GET' ? 15 : 1;
+  for(let tentativa = 1; tentativa <= maxTentativas; tentativa++){
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 30000);
+    try{
+      const r = await fetch(base + caminho, {
+        method: metodo,
+        headers: opcoes.body ? { 'Content-Type':'application/json' } : undefined,
+        body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
+        signal: ctrl.signal
+      });
+      let dados = null; try{ dados = await r.json(); }catch(_){}
+      if(r.status === 502 || r.status === 503 || r.status === 504){
+        if(tentativa < maxTentativas){ aviso('Acordando o serviço (tentativa ' + tentativa + ')... pode levar cerca de 1 minuto.', 'info', true); await espera(8000); continue; }
+      }
+      if(!r.ok){
+        let txt = (dados && dados.mensagem) || ('Erro ' + r.status);
+        if(dados && dados.campos) txt += ': ' + Object.values(dados.campos).join('; ');
+        throw new Error(txt);
+      }
+      if($('msg').classList.contains('info')) $('msg').className = 'msg';
+      return dados;
+    }catch(e){
+      const rede = e.name === 'AbortError' || e instanceof TypeError;
+      if(rede && tentativa < maxTentativas){
+        aviso('Acordando o serviço (tentativa ' + tentativa + ')... pode levar cerca de 1 minuto.', 'info', true);
+        await espera(8000); continue;
+      }
+      if(e.name === 'AbortError') throw new Error('O serviço demorou demais para responder. Tente de novo em instantes.');
+      if(e instanceof TypeError) throw new Error('Não foi possível acessar o serviço. O serviço pode estar dormindo: abra a URL dele em outra aba, espere responder e tente de novo.');
+      throw e;
+    }finally{ clearTimeout(t); }
   }
 }
-const erro = e => aviso(e.message, 'err');
+const erro = e => aviso(e.message, 'err', true);
 
 /* ---------- abas ---------- */
 document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
