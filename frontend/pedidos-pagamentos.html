@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Restaurante - Pedidos e Pagamentos</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f2f2f2; margin: 0; padding: 20px; }
+    h1 { text-align: center; }
+    .box { background: #fff; border-radius: 8px; padding: 16px; margin: 0 auto 16px; max-width: 900px; }
+    input, select, button { padding: 6px 8px; font-size: 14px; margin: 2px; }
+    button { background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    button.vermelho { background: #dc2626; }
+    button.verde { background: #16a34a; }
+    .pedido { border: 1px solid #ddd; border-radius: 6px; padding: 10px; margin-top: 10px; }
+    .tag { font-size: 12px; padding: 2px 6px; border-radius: 4px; background: #e5e7eb; }
+    .msg { padding: 8px; border-radius: 4px; margin-bottom: 10px; display: none; }
+    .ok { background: #dcfce7; } .erro { background: #fee2e2; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { border-bottom: 1px solid #eee; padding: 4px; text-align: left; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Sistema de Restaurante</h1>
+  <div id="msg" class="msg"></div>
+
+  <!-- NOVO PEDIDO -->
+  <div class="box">
+    <h2>Novo pedido</h2>
+    <input id="mesa" placeholder="Mesa / atendimento">
+    <input id="produto" placeholder="Produto (opcional)">
+    <input id="qtd" type="number" min="1" value="1" style="width:60px">
+    <input id="preco" type="number" min="0" step="0.01" placeholder="Preço" style="width:90px">
+    <button onclick="criarPedido()">Criar pedido</button>
+  </div>
+
+  <!-- PEDIDOS -->
+  <div class="box">
+    <h2>Pedidos <small>(serviço de Pedidos - porta 5001)</small></h2>
+    <button onclick="carregarPedidos()">Atualizar</button>
+    <div id="pedidos"></div>
+  </div>
+
+  <!-- PAGAMENTOS -->
+  <div class="box">
+    <h2>Pagamentos <small>(serviço de Pagamentos - porta 5002)</small></h2>
+    <button onclick="carregarPagamentos()">Atualizar</button>
+    <button onclick="verPendencias()">Ver pendências</button>
+    <div id="pendencias"></div>
+    <table id="tabelaPag"></table>
+  </div>
+
+<script>
+  // Se a equipe tiver outros servicos, e so adicionar as URLs aqui
+  const PEDIDOS = "http://localhost:5001";
+  const PAGAMENTOS = "http://localhost:5002";
+
+  function esc(t) {
+    const d = document.createElement("div");
+    d.textContent = t;
+    return d.innerHTML;
+  }
+
+  function mostrar(texto, ok = true) {
+    const m = document.getElementById("msg");
+    m.textContent = texto;
+    m.className = "msg " + (ok ? "ok" : "erro");
+    m.style.display = "block";
+    setTimeout(() => (m.style.display = "none"), 4000);
+  }
+
+  // funcao generica para chamar as APIs
+  async function api(url, metodo = "GET", corpo = null) {
+    try {
+      const opcoes = { method: metodo, headers: { "Content-Type": "application/json" } };
+      if (corpo) opcoes.body = JSON.stringify(corpo);
+      const resp = await fetch(url, opcoes);
+      const texto = await resp.text();
+      const dados = texto ? JSON.parse(texto) : null;
+      if (!resp.ok) {
+        mostrar((dados && (dados.erro || dados.title)) || "Erro na requisição", false);
+        return null;
+      }
+      return dados === null ? true : dados;
+    } catch (e) {
+      mostrar("Não foi possível conectar ao serviço (ele está rodando?)", false);
+      return null;
+    }
+  }
+
+  // ---------- PEDIDOS ----------
+  async function criarPedido() {
+    const mesa = document.getElementById("mesa").value;
+    const produto = document.getElementById("produto").value;
+    const qtd = parseInt(document.getElementById("qtd").value);
+    const preco = parseFloat(document.getElementById("preco").value);
+
+    const itens = produto ? [{ produto, quantidade: qtd, precoUnitario: preco || 0 }] : [];
+    const r = await api(PEDIDOS + "/pedidos", "POST", { mesa, itens });
+    if (r) {
+      mostrar("Pedido criado!");
+      document.getElementById("produto").value = "";
+      document.getElementById("preco").value = "";
+      carregarPedidos();
+    }
+  }
+
+  async function carregarPedidos() {
+    const pedidos = await api(PEDIDOS + "/pedidos");
+    if (!pedidos) return;
+    const div = document.getElementById("pedidos");
+    div.innerHTML = pedidos.length === 0 ? "<p>Nenhum pedido.</p>" : "";
+
+    pedidos.forEach(p => {
+      const itens = p.itens.map(i =>
+        `<li>${i.quantidade}x ${esc(i.produto)} - R$ ${(i.quantidade * i.precoUnitario).toFixed(2)}
+          ${p.status === "Aberto" ? `<button class="vermelho" onclick="removerItem(${p.id}, ${i.id})">x</button>` : ""}</li>`
+      ).join("");
+
+      div.innerHTML += `
+        <div class="pedido">
+          <strong>Pedido #${p.id}</strong> - ${esc(p.mesa)}
+          <span class="tag">${p.status}</span>
+          <span class="tag">${p.statusFinanceiro}</span>
+          <ul>${itens || "<li>Sem itens</li>"}</ul>
+          <strong>Total: R$ ${p.total.toFixed(2)}</strong><br>
+
+          ${p.status === "Aberto" ? `
+            <input id="np${p.id}" placeholder="Produto">
+            <input id="nq${p.id}" type="number" value="1" style="width:55px">
+            <input id="nv${p.id}" type="number" step="0.01" placeholder="Preço" style="width:80px">
+            <button onclick="addItem(${p.id})">Adicionar item</button><br>` : ""}
+
+          <select id="st${p.id}">
+            ${["Aberto", "EmPreparo", "Pronto", "Finalizado"].map(s =>
+              `<option ${s === p.status ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+          <button onclick="mudarStatus(${p.id})">Atualizar status</button>
+          <button class="vermelho" onclick="cancelar(${p.id})">Cancelar</button><br>
+
+          <select id="fp${p.id}"><option>PIX</option><option>Cartao</option><option>Dinheiro</option></select>
+          <button class="verde" onclick="pagar(${p.id})">Registrar pagamento</button>
+        </div>`;
+    });
+  }
+
+  async function addItem(id) {
+    const produto = document.getElementById("np" + id).value;
+    const quantidade = parseInt(document.getElementById("nq" + id).value);
+    const precoUnitario = parseFloat(document.getElementById("nv" + id).value) || 0;
+    if (await api(`${PEDIDOS}/pedidos/${id}/itens`, "POST", { produto, quantidade, precoUnitario })) carregarPedidos();
+  }
+
+  async function removerItem(id, itemId) {
+    if (await api(`${PEDIDOS}/pedidos/${id}/itens/${itemId}`, "DELETE")) carregarPedidos();
+  }
+
+  async function mudarStatus(id) {
+    const status = document.getElementById("st" + id).value;
+    if (await api(`${PEDIDOS}/pedidos/${id}/status`, "PATCH", { status })) carregarPedidos();
+  }
+
+  async function cancelar(id) {
+    if (!confirm("Cancelar o pedido #" + id + "?")) return;
+    if (await api(`${PEDIDOS}/pedidos/${id}/cancelar`, "PATCH")) carregarPedidos();
+  }
+
+  // ---------- PAGAMENTOS ----------
+  async function pagar(pedidoId) {
+    const forma = document.getElementById("fp" + pedidoId).value;
+    const r = await api(PAGAMENTOS + "/pagamentos", "POST", { pedidoId, forma });
+    if (r) {
+      mostrar("Pagamento registrado (pendente). Confirme na lista de pagamentos.");
+      carregarPagamentos();
+    }
+  }
+
+  async function carregarPagamentos() {
+    const pags = await api(PAGAMENTOS + "/pagamentos");
+    if (!pags) return;
+    let html = "<tr><th>ID</th><th>Pedido</th><th>Valor</th><th>Forma</th><th>Situação</th><th></th></tr>";
+    pags.forEach(p => {
+      html += `<tr><td>${p.id}</td><td>#${p.pedidoId}</td><td>R$ ${p.valor.toFixed(2)}</td>
+        <td>${p.forma}</td><td>${p.status}</td>
+        <td>${p.status === "Pendente" ? `
+          <button class="verde" onclick="situacao(${p.id}, 'Confirmado')">Confirmar</button>
+          <button class="vermelho" onclick="situacao(${p.id}, 'Recusado')">Recusar</button>` : ""}</td></tr>`;
+    });
+    document.getElementById("tabelaPag").innerHTML = html;
+  }
+
+  async function situacao(id, status) {
+    if (await api(`${PAGAMENTOS}/pagamentos/${id}/status`, "PATCH", { status })) {
+      carregarPagamentos();
+      carregarPedidos();   // o pedido muda para "Pago" quando confirmado
+    }
+  }
+
+  async function verPendencias() {
+    const lista = await api(PAGAMENTOS + "/pagamentos/pendencias");
+    if (!lista) return;
+    document.getElementById("pendencias").innerHTML = lista.length === 0
+      ? "<p>Nenhum pedido pendente.</p>"
+      : "<p><strong>Pedidos sem pagamento confirmado:</strong> " +
+        lista.map(p => `#${p.id} (${esc(p.mesa)}, R$ ${p.total.toFixed(2)})`).join(", ") + "</p>";
+  }
+
+  carregarPedidos();
+  carregarPagamentos();
+</script>
+</body>
+</html>
