@@ -59,6 +59,9 @@
   <button data-tab="visao" class="active">Visão geral</button>
   <button data-tab="funcionarios">Funcionários</button>
   <button data-tab="produtos">Produtos</button>
+  <button data-tab="estoque">Estoque</button>
+  <button data-tab="mesas">Mesas</button>
+  <a href="pedidos-pagamentos.html" style="padding:14px 18px;font-size:15px;color:var(--muted);text-decoration:none;white-space:nowrap">Pedidos e Pagamentos</a>
 </nav>
 <main>
   <div id="msg" class="msg" role="status"></div>
@@ -145,6 +148,69 @@
         <tbody id="pTabela"></tbody></table></div>
     </div>
   </section>
+
+  <!-- ESTOQUE (Ian Alves) -->
+  <section id="estoque">
+    <div class="card tag o">
+      <h2 id="eTitulo">Novo item de estoque</h2>
+      <form id="eForm" autocomplete="off">
+        <input type="hidden" id="eId">
+        <div class="grid">
+          <div><label for="eNome">Nome</label><input id="eNome" required maxlength="100" placeholder="Tomate, Farinha..."></div>
+          <div id="eQtdBox"><label for="eQtd">Quantidade inicial</label><input id="eQtd" type="number" step="any" min="0" value="0"></div>
+          <div><label for="eUn">Unidade</label><input id="eUn" placeholder="kg, un, l" value="un" maxlength="20"></div>
+          <div><label for="eMin">Limite mínimo</label><input id="eMin" type="number" step="any" min="0" value="0"></div>
+        </div>
+        <div class="row">
+          <button class="btn" type="submit" id="eSalvar">Cadastrar</button>
+          <button class="btn sec" type="button" id="eCancelar" style="display:none">Cancelar edição</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Itens em estoque</h2>
+      <div class="grid">
+        <div><label for="eFiltro">Exibir</label>
+          <select id="eFiltro"><option value="">todos os itens</option><option value="baixo">somente estoque baixo</option></select></div>
+      </div>
+      <div class="row"><button class="btn sec" id="eBuscar">Filtrar</button></div>
+      <div class="tablewrap" style="margin-top:12px"><table>
+        <thead><tr><th>ID</th><th>Item</th><th>Quantidade</th><th>Mínimo</th><th>Situação</th><th>Ações</th></tr></thead>
+        <tbody id="eTabela"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- MESAS (Ian Alves) -->
+  <section id="mesas">
+    <div class="card tag">
+      <h2 id="mTitulo">Nova mesa</h2>
+      <form id="mForm" autocomplete="off">
+        <input type="hidden" id="mId">
+        <div class="grid">
+          <div><label for="mNumero">Número</label><input id="mNumero" type="number" min="1" step="1" required></div>
+          <div><label for="mCap">Capacidade (lugares)</label><input id="mCap" type="number" min="1" step="1" required></div>
+          <div id="mStatusBox"><label for="mStatus">Status inicial</label>
+            <select id="mStatus"><option value="livre">livre</option><option value="ocupada">ocupada</option><option value="reservada">reservada</option></select></div>
+        </div>
+        <div class="row">
+          <button class="btn" type="submit" id="mSalvar">Cadastrar</button>
+          <button class="btn sec" type="button" id="mCancelar" style="display:none">Cancelar edição</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Salão</h2>
+      <div class="grid">
+        <div><label for="mFiltro">Exibir</label>
+          <select id="mFiltro"><option value="">todas as mesas</option><option value="disponiveis">somente disponíveis</option></select></div>
+        <div><label for="mBusca">Buscar por número</label><input id="mBusca" type="number" min="1" placeholder="ex.: 5"></div>
+      </div>
+      <div class="row"><button class="btn sec" id="mBuscar">Filtrar / buscar</button></div>
+      <div class="tablewrap" style="margin-top:12px"><table>
+        <thead><tr><th>ID</th><th>Número</th><th>Lugares</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody id="mTabela"></tbody></table></div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -153,13 +219,16 @@
    Deixe '' para serviços que ainda não estão no ar. */
 const CONFIG = {
   funcionarios: 'https://funcionarios-service.onrender.com',
-  produtos:     'https://produtos-service.onrender.com'
+  produtos:     'https://produtos-service.onrender.com',
+  // Ian Alves: serviços publicados no Render
+  estoque:      'https://estoque-service-ian.onrender.com',
+  mesas:        'https://mesas-service-ian.onrender.com'
 };
 const SERVICOS_GRUPO = [
   { nome:'Funcionários', dono:'Gabriel Martins', lang:'Java',       url:CONFIG.funcionarios, path:'/funcionarios' },
   { nome:'Produtos',     dono:'Gabriel Martins', lang:'Java',       url:CONFIG.produtos,     path:'/produtos' },
-  { nome:'Estoque',      dono:'Ian Alves',       lang:'JavaScript', url:'', path:'/' },
-  { nome:'Mesas',        dono:'Ian Alves',       lang:'JavaScript', url:'', path:'/' },
+  { nome:'Estoque',      dono:'Ian Alves',       lang:'JavaScript', url:CONFIG.estoque,      path:'/health' },
+  { nome:'Mesas',        dono:'Ian Alves',       lang:'JavaScript', url:CONFIG.mesas,        path:'/health' },
   { nome:'Pedidos',      dono:'Davi Bezerra',    lang:'C',          url:'', path:'/' },
   { nome:'Pagamentos',   dono:'Davi Bezerra',    lang:'C',          url:'', path:'/' },
   { nome:'Relatórios',   dono:'Davi Gomes',      lang:'Python',     url:'', path:'/' },
@@ -202,7 +271,7 @@ async function api(base, caminho, opcoes={}){
         if(tentativa < maxTentativas){ aviso('Acordando o serviço (tentativa ' + tentativa + ')... pode levar cerca de 1 minuto.', 'info', true); await espera(8000); continue; }
       }
       if(!r.ok){
-        let txt = (dados && dados.mensagem) || ('Erro ' + r.status);
+        let txt = (dados && (dados.mensagem || dados.erro)) || ('Erro ' + r.status);
         if(dados && dados.campos) txt += ': ' + Object.values(dados.campos).join('; ');
         throw new Error(txt);
       }
@@ -228,6 +297,8 @@ document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('active', s.id === b.dataset.tab));
   if(b.dataset.tab === 'funcionarios') carregarFuncionarios();
   if(b.dataset.tab === 'produtos'){ carregarResponsaveis(); carregarProdutos(); }
+  if(b.dataset.tab === 'estoque') carregarItens();
+  if(b.dataset.tab === 'mesas') carregarMesas();
 }));
 
 /* ---------- visão geral ---------- */
@@ -391,6 +462,154 @@ $('pForm').addEventListener('submit', async ev => {
     aviso(id ? 'Produto atualizado.' : 'Produto cadastrado.');
     limparPForm(); carregarProdutos();
   }catch(e){ erro(e); }finally{ $('pSalvar').disabled = false; }
+});
+
+/* ---------- estoque (Ian Alves) ---------- */
+const E = () => CONFIG.estoque;
+let listaItens = [];
+const num = v => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+
+function limparEForm(){
+  $('eForm').reset(); $('eId').value = '';
+  $('eTitulo').textContent = 'Novo item de estoque'; $('eSalvar').textContent = 'Cadastrar';
+  $('eCancelar').style.display = 'none'; $('eQtdBox').style.display = '';
+}
+$('eCancelar').addEventListener('click', limparEForm);
+
+async function carregarItens(){
+  $('eTabela').innerHTML = '<tr><td colspan="6" class="empty">Carregando...</td></tr>';
+  try{
+    listaItens = await api(E(), $('eFiltro').value === 'baixo' ? '/estoque/baixo' : '/estoque');
+    $('eTabela').innerHTML = listaItens.length ? listaItens.map(i => `
+      <tr><td>${i.id}</td><td>${esc(i.nome)}</td>
+      <td>${num(i.quantidade)} ${esc(i.unidade)}</td><td>${num(i.limite_minimo)} ${esc(i.unidade)}</td>
+      <td><span class="badge ${i.estoque_baixo ? 'off' : 'on'}">${i.estoque_baixo ? 'estoque baixo' : 'ok'}</span></td>
+      <td><button class="btn sm sec" data-edit="${i.id}">Editar</button>
+          <button class="btn sm ok" data-add="${i.id}">+ Entrada</button>
+          <button class="btn sm warn" data-rem="${i.id}">- Saída</button>
+          <button class="btn sm sec" data-disp="${i.id}">Disponível?</button></td></tr>`).join('')
+      : '<tr><td colspan="6" class="empty">Nenhum item encontrado.</td></tr>';
+  }catch(e){ $('eTabela').innerHTML = '<tr><td colspan="6" class="empty">Não foi possível carregar.</td></tr>'; erro(e); }
+}
+$('eBuscar').addEventListener('click', carregarItens);
+
+$('eTabela').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if(!b) return;
+  const id = b.dataset.edit || b.dataset.add || b.dataset.rem || b.dataset.disp;
+  const item = listaItens.find(x => x.id == id); if(!item) return;
+  if(b.dataset.edit){
+    $('eId').value = item.id; $('eNome').value = item.nome; $('eUn').value = item.unidade; $('eMin').value = item.limite_minimo;
+    $('eQtdBox').style.display = 'none';
+    $('eTitulo').textContent = 'Editando item ' + item.id; $('eSalvar').textContent = 'Salvar alterações';
+    $('eCancelar').style.display = ''; window.scrollTo({ top:0, behavior:'smooth' });
+    return;
+  }
+  const acao = b.dataset.add ? 'adicionar' : (b.dataset.rem ? 'remover' : 'disponibilidade');
+  const q = prompt(acao === 'adicionar' ? 'Quantidade a adicionar de ' + item.nome + ':'
+                 : acao === 'remover' ? 'Quantidade a remover de ' + item.nome + ':'
+                 : 'Quantidade necessária de ' + item.nome + ':');
+  if(!q) return;
+  const n = Number(q.replace(',', '.'));
+  if(!(n > 0)){ aviso('Informe uma quantidade maior que zero.', 'err'); return; }
+  b.disabled = true;
+  try{
+    if(acao === 'disponibilidade'){
+      const r = await api(E(), `/estoque/${id}/disponibilidade?quantidade=${encodeURIComponent(n)}`);
+      aviso(r.nome + ': ' + (r.disponivel ? 'há quantidade suficiente' : 'quantidade insuficiente') + ' (disponível: ' + num(r.quantidade_disponivel) + ').',
+            r.disponivel ? 'okm' : 'err');
+      b.disabled = false;
+    }else{
+      await api(E(), `/estoque/${id}/${acao}`, { method:'PATCH', body:{ quantidade:n } });
+      aviso('Estoque atualizado.'); carregarItens();
+    }
+  }catch(e){ erro(e); b.disabled = false; }
+});
+
+$('eForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const id = $('eId').value;
+  const corpo = { nome:$('eNome').value.trim(), unidade:$('eUn').value.trim() || 'un', limite_minimo:Number($('eMin').value || 0) };
+  if(!id) corpo.quantidade = Number($('eQtd').value || 0);
+  $('eSalvar').disabled = true;
+  try{
+    await api(E(), id ? '/estoque/' + id : '/estoque', { method: id ? 'PUT' : 'POST', body: corpo });
+    aviso(id ? 'Item atualizado.' : 'Item cadastrado.');
+    limparEForm(); carregarItens();
+  }catch(e){ erro(e); }finally{ $('eSalvar').disabled = false; }
+});
+
+/* ---------- mesas (Ian Alves) ---------- */
+const M = () => CONFIG.mesas;
+let listaMesas = [];
+const STATUS_CLASSE = { livre:'on', ocupada:'off', reservada:'wait' };
+
+function limparMForm(){
+  $('mForm').reset(); $('mId').value = '';
+  $('mTitulo').textContent = 'Nova mesa'; $('mSalvar').textContent = 'Cadastrar';
+  $('mCancelar').style.display = 'none'; $('mStatusBox').style.display = '';
+}
+$('mCancelar').addEventListener('click', limparMForm);
+
+function desenharMesas(mesas){
+  listaMesas = mesas;
+  $('mTabela').innerHTML = mesas.length ? mesas.map(m => `
+    <tr><td>${m.id}</td><td>${m.numero}</td><td>${m.capacidade}</td>
+    <td><span class="badge ${STATUS_CLASSE[m.status] || 'wait'}">${esc(m.status)}</span></td>
+    <td><button class="btn sm sec" data-edit="${m.id}">Editar</button>
+      ${['livre','ocupada','reservada'].filter(s => s !== m.status).map(s =>
+        `<button class="btn sm sec" data-st="${m.id}" data-novo="${s}">${s}</button>`).join(' ')}
+      <button class="btn sm warn" data-del="${m.id}">Excluir</button></td></tr>`).join('')
+    : '<tr><td colspan="5" class="empty">Nenhuma mesa encontrada.</td></tr>';
+}
+
+async function carregarMesas(){
+  $('mTabela').innerHTML = '<tr><td colspan="5" class="empty">Carregando...</td></tr>';
+  try{
+    const numero = $('mBusca').value.trim();
+    if(numero){
+      desenharMesas([ await api(M(), '/mesas/' + encodeURIComponent(numero)) ]);
+    }else{
+      desenharMesas(await api(M(), $('mFiltro').value === 'disponiveis' ? '/mesas/disponiveis' : '/mesas'));
+    }
+  }catch(e){ $('mTabela').innerHTML = '<tr><td colspan="5" class="empty">Não foi possível carregar.</td></tr>'; erro(e); }
+}
+$('mBuscar').addEventListener('click', carregarMesas);
+
+$('mTabela').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if(!b) return;
+  if(b.dataset.edit){
+    const m = listaMesas.find(x => x.id == b.dataset.edit); if(!m) return;
+    $('mId').value = m.id; $('mNumero').value = m.numero; $('mCap').value = m.capacidade;
+    $('mStatusBox').style.display = 'none';
+    $('mTitulo').textContent = 'Editando mesa ' + m.numero; $('mSalvar').textContent = 'Salvar alterações';
+    $('mCancelar').style.display = ''; window.scrollTo({ top:0, behavior:'smooth' });
+  }else if(b.dataset.st){
+    b.disabled = true;
+    try{
+      await api(M(), `/mesas/${b.dataset.st}/status`, { method:'PATCH', body:{ status: b.dataset.novo } });
+      aviso('Status da mesa atualizado.'); carregarMesas();
+    }catch(e){ erro(e); b.disabled = false; }
+  }else if(b.dataset.del){
+    if(!confirm('Excluir esta mesa?')) return;
+    b.disabled = true;
+    try{
+      await api(M(), '/mesas/' + b.dataset.del, { method:'DELETE' });
+      aviso('Mesa excluída.'); carregarMesas();
+    }catch(e){ erro(e); b.disabled = false; }
+  }
+});
+
+$('mForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const id = $('mId').value;
+  const corpo = { numero:Number($('mNumero').value), capacidade:Number($('mCap').value) };
+  if(!id) corpo.status = $('mStatus').value;
+  $('mSalvar').disabled = true;
+  try{
+    await api(M(), id ? '/mesas/' + id : '/mesas', { method: id ? 'PUT' : 'POST', body: corpo });
+    aviso(id ? 'Mesa atualizada.' : 'Mesa cadastrada.');
+    limparMForm(); carregarMesas();
+  }catch(e){ erro(e); }finally{ $('mSalvar').disabled = false; }
 });
 </script>
 </body>
