@@ -7,7 +7,7 @@ public class Pagamento
     public decimal Valor { get; set; }
     public string Forma { get; set; } = "";    // PIX, Cartao, Dinheiro
     public string Status { get; set; } = "Pendente";   // Pendente, Confirmado, Recusado
-    public DateTime Data { get; set; } = DateTime.Now;
+    public DateTime Data { get; set; } = DateTime.UtcNow;
 }
 
 public class PagamentosContext : DbContext

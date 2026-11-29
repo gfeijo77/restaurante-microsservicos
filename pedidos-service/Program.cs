@@ -2,8 +2,19 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.UseUrls("http://localhost:5001");
-builder.Services.AddDbContext<PedidosContext>(o => o.UseSqlite("Data Source=pedidos.db"));
+// Na nuvem a porta vem da variavel PORT; local usa 5001
+var porta = Environment.GetEnvironmentVariable("PORT") ?? "5001";
+builder.WebHost.UseUrls($"http://0.0.0.0:{porta}");
+
+// Na nuvem usa PostgreSQL (DATABASE_URL); local continua com SQLite
+var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+builder.Services.AddDbContext<PedidosContext>(o =>
+{
+    if (!string.IsNullOrEmpty(databaseUrl))
+        o.UseNpgsql(DbConfig.ConverterPostgresUrl(databaseUrl));
+    else
+        o.UseSqlite("Data Source=pedidos.db");
+});
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();

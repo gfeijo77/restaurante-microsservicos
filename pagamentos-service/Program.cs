@@ -3,13 +3,28 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.UseUrls("http://localhost:5002");
-builder.Services.AddDbContext<PagamentosContext>(o => o.UseSqlite("Data Source=pagamentos.db"));
+// Na nuvem a porta vem da variavel PORT; local usa 5002
+var porta = Environment.GetEnvironmentVariable("PORT") ?? "5002";
+builder.WebHost.UseUrls($"http://0.0.0.0:{porta}");
+
+// Na nuvem usa PostgreSQL (DATABASE_URL); local continua com SQLite
+var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+builder.Services.AddDbContext<PagamentosContext>(o =>
+{
+    if (!string.IsNullOrEmpty(databaseUrl))
+        o.UseNpgsql(DbConfig.ConverterPostgresUrl(databaseUrl));
+    else
+        o.UseSqlite("Data Source=pagamentos.db");
+});
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
-// HttpClient para conversar com o servico de Pedidos
+// HttpClient para conversar com o servico de Pedidos (na nuvem: variavel PedidosUrl)
 var pedidosUrl = builder.Configuration["PedidosUrl"] ?? "http://localhost:5001";
-builder.Services.AddHttpClient("pedidos", c => c.BaseAddress = new Uri(pedidosUrl));
+builder.Services.AddHttpClient("pedidos", c =>
+{
+    c.BaseAddress = new Uri(pedidosUrl);
+    c.Timeout = TimeSpan.FromSeconds(60);   // o servico gratuito pode demorar para acordar
+});
 
 var app = builder.Build();
 app.UseCors();

@@ -6,7 +6,7 @@ public class Pedido
     public string Mesa { get; set; } = "";
     public string Status { get; set; } = "Aberto";               // Aberto, EmPreparo, Pronto, Finalizado, Cancelado
     public string StatusFinanceiro { get; set; } = "Pendente";   // Pendente, Pago
-    public DateTime Data { get; set; } = DateTime.Now;
+    public DateTime Data { get; set; } = DateTime.UtcNow;
     public List<ItemPedido> Itens { get; set; } = new();
 
     // Calculado na hora (nao e coluna do banco)

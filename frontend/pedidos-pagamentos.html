@@ -51,9 +51,11 @@
   </div>
 
 <script>
-  // Se a equipe tiver outros servicos, e so adicionar as URLs aqui
-  const PEDIDOS = "http://localhost:5001";
-  const PAGAMENTOS = "http://localhost:5002";
+  // Se a equipe tiver outros servicos, e so adicionar as URLs aqui.
+  // Local (arquivo aberto no PC ou localhost) usa as portas locais; na nuvem usa as URLs do Render.
+  const LOCAL = location.protocol === "file:" || location.hostname === "localhost";
+  const PEDIDOS = LOCAL ? "http://localhost:5001" : "https://COLE-AQUI-A-URL-DO-PEDIDOS.onrender.com";
+  const PAGAMENTOS = LOCAL ? "http://localhost:5002" : "https://COLE-AQUI-A-URL-DO-PAGAMENTOS.onrender.com";
 
   function esc(t) {
     const d = document.createElement("div");
@@ -66,15 +68,29 @@
     m.textContent = texto;
     m.className = "msg " + (ok ? "ok" : "erro");
     m.style.display = "block";
-    setTimeout(() => (m.style.display = "none"), 4000);
+    setTimeout(() => (m.style.display = "none"), 6000);
   }
 
   // funcao generica para chamar as APIs
+  // Na nuvem o servico gratuito "dorme" e demora para acordar, entao tentamos de novo
+  async function fetchComRetry(url, opcoes) {
+    const tentativas = url.includes("localhost") ? 1 : 6;
+    for (let i = 1; ; i++) {
+      try {
+        return await fetch(url, opcoes);
+      } catch (e) {
+        if (i >= tentativas) throw e;
+        mostrar("Acordando o serviço, aguarde... (tentativa " + i + ")", true);
+        await new Promise(r => setTimeout(r, 8000));
+      }
+    }
+  }
+
   async function api(url, metodo = "GET", corpo = null) {
     try {
       const opcoes = { method: metodo, headers: { "Content-Type": "application/json" } };
       if (corpo) opcoes.body = JSON.stringify(corpo);
-      const resp = await fetch(url, opcoes);
+      const resp = await fetchComRetry(url, opcoes);
       const texto = await resp.text();
       const dados = texto ? JSON.parse(texto) : null;
       if (!resp.ok) {
