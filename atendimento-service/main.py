@@ -2,12 +2,18 @@ from datetime import datetime, timezone
 from contextlib import closing
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from database import conectar, criar_banco
 
 app = FastAPI(title="Servico de Atendimento")
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
 criar_banco()
 
 

@@ -3,9 +3,15 @@ import sqlite3
 import httpx
 from contextlib import closing
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Servico de Relatorios")
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
 ATENDIMENTO_URL = os.getenv(
     "ATENDIMENTO_URL", "http://127.0.0.1:8001"
 )
