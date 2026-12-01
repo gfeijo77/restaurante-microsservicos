@@ -62,6 +62,8 @@
   <button data-tab="estoque">Estoque</button>
   <button data-tab="mesas">Mesas</button>
   <a href="pedidos-pagamentos.html" style="padding:14px 18px;font-size:15px;color:var(--muted);text-decoration:none;white-space:nowrap">Pedidos e Pagamentos</a>
+  <button data-tab="atendimentos">Atendimentos</button>
+  <button data-tab="relatorios">Relatórios</button>
 </nav>
 <main>
   <div id="msg" class="msg" role="status"></div>
@@ -211,6 +213,55 @@
         <tbody id="mTabela"></tbody></table></div>
     </div>
   </section>
+
+<section id="atendimentos">
+  <div class="card tag">
+    <h2 id="aTitulo">Novo atendimento</h2>
+    <form id="aForm">
+      <input type="hidden" id="aId">
+      <div class="grid">
+        <div><label>Cliente</label><input id="aCliente" required></div>
+        <div><label>Mesa</label><input id="aMesa" type="number" min="1" required></div>
+      </div>
+      <div class="row">
+        <button class="btn" id="aSalvar">Registrar</button>
+        <button class="btn sec" type="button" id="aCancelar">Cancelar</button>
+      </div>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Atendimentos registrados</h2>
+    <button class="btn sec" id="aBuscar">Atualizar lista</button>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>ID</th><th>Cliente</th><th>Mesa</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody id="aTabela"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="relatorios">
+  <div class="card tag">
+    <h2>Relatório de atendimentos</h2>
+    <button class="btn" id="rGerar">Gerar relatório</button>
+    <div class="grid" style="margin-top:16px">
+      <div class="svc"><h3>Total</h3><h2 id="rTotal">-</h2></div>
+      <div class="svc"><h3>Ativos</h3><h2 id="rAtivos">-</h2></div>
+      <div class="svc"><h3>Encerrados</h3><h2 id="rEncerrados">-</h2></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Histórico de relatórios</h2>
+    <button class="btn sec" id="rBuscar">Consultar histórico</button>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>ID</th><th>Total</th><th>Ativos</th><th>Encerrados</th><th>Data</th></tr></thead>
+        <tbody id="rTabela"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
 </main>
 
 <script>
@@ -231,8 +282,8 @@ const SERVICOS_GRUPO = [
   { nome:'Mesas',        dono:'Ian Alves',       lang:'JavaScript', url:CONFIG.mesas,        path:'/health' },
   { nome:'Pedidos',      dono:'Davi Bezerra',    lang:'C',          url:'', path:'/' },
   { nome:'Pagamentos',   dono:'Davi Bezerra',    lang:'C',          url:'', path:'/' },
-  { nome:'Relatórios',   dono:'Davi Gomes',      lang:'Python',     url:'', path:'/' },
-  { nome:'Atendimentos', dono:'Davi Gomes',      lang:'Python',     url:'', path:'/' }
+  { nome:'Relatórios',   dono:'Davi Gomes',      lang:'Python',     url:'https://relatorios-davi.onrender.com', path:'/' },
+  { nome:'Atendimentos', dono:'Davi Gomes',      lang:'Python',     url:'https://atendimento-davi.onrender.com', path:'/' }
 ];
 /* ==================================================== */
 
@@ -611,6 +662,111 @@ $('mForm').addEventListener('submit', async ev => {
     limparMForm(); carregarMesas();
   }catch(e){ erro(e); }finally{ $('mSalvar').disabled = false; }
 });
+
+const A = 'https://atendimento-davi.onrender.com';
+const R = 'https://relatorios-davi.onrender.com';
+let listaAtendimentos = [];
+
+function limparAtendimento(){
+  $('aForm').reset();
+  $('aId').value = '';
+  $('aTitulo').textContent = 'Novo atendimento';
+  $('aSalvar').textContent = 'Registrar';
+}
+
+async function carregarAtendimentos(){
+  $('aTabela').innerHTML = '<tr><td colspan="5">Carregando...</td></tr>';
+  try{
+    listaAtendimentos = await api(A, '/atendimentos');
+    $('aTabela').innerHTML = listaAtendimentos.map(a => `
+      <tr>
+        <td>${a.id}</td>
+        <td>${esc(a.cliente)}</td>
+        <td>${a.mesa}</td>
+        <td><span class="badge ${a.status === 'ativo' ? 'on' : 'off'}">${esc(a.status)}</span></td>
+        <td>${a.status === 'ativo' ? `
+          <button class="btn sm sec" data-editar="${a.id}">Editar</button>
+          <button class="btn sm warn" data-encerrar="${a.id}">Encerrar</button>
+        ` : '-'}</td>
+      </tr>`).join('') || '<tr><td colspan="5">Nenhum atendimento registrado.</td></tr>';
+  }catch(e){
+    $('aTabela').innerHTML = '<tr><td colspan="5">Não foi possível carregar.</td></tr>';
+    erro(e);
+  }
+}
+
+$('aForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const id = $('aId').value;
+  $('aSalvar').disabled = true;
+  try{
+    await api(A, id ? '/atendimentos/' + id : '/atendimentos', {
+      method: id ? 'PATCH' : 'POST',
+      body: {
+        cliente: $('aCliente').value.trim(),
+        mesa: Number($('aMesa').value)
+      }
+    });
+    limparAtendimento();
+    aviso('Atendimento salvo com sucesso.');
+    carregarAtendimentos();
+  }catch(e){ erro(e); }
+  finally{ $('aSalvar').disabled = false; }
+});
+
+$('aTabela').addEventListener('click', async ev => {
+  const b = ev.target.closest('button');
+  if(!b) return;
+  if(b.dataset.editar){
+    const a = listaAtendimentos.find(x => x.id == b.dataset.editar);
+    if(!a) return;
+    $('aId').value = a.id;
+    $('aCliente').value = a.cliente;
+    $('aMesa').value = a.mesa;
+    $('aTitulo').textContent = 'Editar atendimento';
+    $('aSalvar').textContent = 'Salvar alterações';
+  }else if(b.dataset.encerrar){
+    if(!confirm('Encerrar este atendimento?')) return;
+    b.disabled = true;
+    try{
+      await api(A, '/atendimentos/' + b.dataset.encerrar + '/encerrar', {
+        method: 'PATCH'
+      });
+      aviso('Atendimento encerrado.');
+      carregarAtendimentos();
+    }catch(e){ erro(e); b.disabled = false; }
+  }
+});
+
+async function carregarHistorico(){
+  try{
+    const dados = await api(R, '/relatorios/historico');
+    $('rTabela').innerHTML = dados.map(r => `
+      <tr><td>${r.id}</td><td>${r.total}</td>
+      <td>${r.ativos}</td><td>${r.encerrados}</td>
+      <td>${esc(r.data)}</td></tr>
+    `).join('') || '<tr><td colspan="5">Nenhum relatório registrado.</td></tr>';
+  }catch(e){ erro(e); }
+}
+
+$('rGerar').addEventListener('click', async () => {
+  $('rGerar').disabled = true;
+  try{
+    const r = await api(R, '/relatorios/atendimentos');
+    $('rTotal').textContent = r.total;
+    $('rAtivos').textContent = r.ativos;
+    $('rEncerrados').textContent = r.encerrados;
+    aviso('Relatório gerado com sucesso.');
+    carregarHistorico();
+  }catch(e){ erro(e); }
+  finally{ $('rGerar').disabled = false; }
+});
+
+$('aCancelar').addEventListener('click', limparAtendimento);
+$('aBuscar').addEventListener('click', carregarAtendimentos);
+$('rBuscar').addEventListener('click', carregarHistorico);
+document.querySelector('[data-tab="atendimentos"]').addEventListener('click', carregarAtendimentos);
+document.querySelector('[data-tab="relatorios"]').addEventListener('click', carregarHistorico);
 </script>
 </body>
 </html>
